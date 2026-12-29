@@ -53,3 +53,6 @@ jobs:
 
       - name: Testar partida completa
         run: python tests/partida_real.py
+
+      - name: Testar a versão 2.4
+        run: python tests/v24.py

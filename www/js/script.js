@@ -5,7 +5,7 @@
   const { icon, avatar, scene } = Art;
   const $ = s => document.querySelector(s);
   let G, stale = false, view = 'home', shown = '', elapsed = 0, lastTime = Date.now(), lastSaved = null, storageOk = true;
-  const ui = { hireFor: 0, filter: 'all', range: 90, work: 'jobs', business: 'mine', wealth: 'property', more: 'hub' };
+  const ui = { openStaff: 0, hireFor: 0, filter: 'all', range: 90, work: 'jobs', business: 'mine', wealth: 'property', more: 'hub' };
   const TABS = [['home', 'home', 'Início'], ['work', 'briefcase', 'Trabalho'], ['business', 'store', 'Negócios'], ['wealth', 'vault', 'Patrimônio'], ['more', 'tools', 'Mais']];
 
   /* ---------- Formatação ---------- */
@@ -75,10 +75,11 @@
       else if (G.businesses.some(b => !b.staff.length)) tip = ['Há empresa sem equipe. Contrate para lucrar mais.', 'Contratar', 'business,staff'];
       return hero('home', 'Meu Império')
         + (tip ? `<div class="card gold tip">${icon('bulb')}<p>${tip[0]}</p>${btn('go', tip[1], tip[2], 'primary')}</div>` : '')
+        + (G.pending.length ? `<div class="card gold tip">${icon('warn')}<p><b>${G.pending.length} decisão(ões)</b> esperando sua resposta.</p>${btn('go', 'Decidir', 'business,market', 'primary')}</div>` : '')
         + `<div class="card balance">${icon('moneybag')}<small>Saldo disponível</small><span class="big ${G.money < 0 ? 'neg' : ''}">${short(G.money)}</span><div class="worth"><span>Patrimônio</span><span>${short(worth)}</span></div></div>`
         + `<div class="card gold goal"><div class="row"><span>${icon('trophy')}Meta: ${goal === 1e6 ? 'R$ 1 milhão' : short(goal)}</span><span>${pct.toFixed(pct < 1 ? 3 : 1).replace('.', ',')}%</span></div>${bar(pct, 'gold')}<div class="sub">${worth < goal ? 'Faltam ' + short(goal - worth) : 'Meta alcançada'}</div></div>`
         + section('chart', 'Resumo diário') + `<div class="kpis">${kpi('cash', 'Renda', short(f.income), 'green')}${kpi('receipt', 'Despesas', short(f.expense), f.expense ? 'red' : '')}${kpi('stack', 'Lucro líquido', short(f.profit), color(f.profit))}${kpi('card', 'Dívidas', short(E.debt()), E.debt() ? 'red' : '')}</div>`
-        + (G.events.length ? section('warn', 'Efeitos ativos') + `<div class="card">${G.events.map(e => row(esc(e.label), `<span class="${e.mult > 1 ? 'green' : 'red'}">${Math.round((e.mult - 1) * 100)}% · ${e.days} dias</span>`)).join('')}</div>` : '')
+        + (G.events.length ? section('warn', 'Efeitos ativos') + `<div class="card">${G.events.map(e => { const cost = DATA.effects[e.label].on === 'cost'; return row(esc(e.label), `<span class="${(e.mult > 1) !== cost ? 'green' : 'red'}">${cost ? 'custos ' : ''}${percent(e.mult)} · ${e.days} dias</span>`); }).join('')}</div>` : '')
         + section('chart', 'Evolução') + chart([{ name: 'Patrimônio', key: 'worth', color: chartColors.worth, values: G.history.slice(-90).map(h => h.worth) }], 'Patrimônio (90 dias)')
         + section('vault', 'Composição') + `<div class="card">${Object.keys(parts).map(k => row(names[k], signed(parts[k] || 0))).join('')}${row('<b>Patrimônio total</b>', short(worth))}</div>`
         + section('receipt', 'Últimas movimentações') + `<div class="card">${logList(G.log.slice(0, 6))}</div>`;
@@ -99,7 +100,7 @@
           const r = E.rank(j.id);
           return `<div class="card">${head(j.icon, j.name, r.name, i % 4)}${bar(r.next ? ((r.done - r.shifts) / (r.next.shifts - r.shifts)) * 100 : 100, 'gold')}<div class="sub">${r.next ? `${r.done}/${r.next.shifts} turnos para ${r.next.name}` : `${r.done} turnos · nível máximo`}</div></div>`;
         }).join('') + '</div>' + section('cap', 'Cursos') + '<div class="grid">'
-        + DATA.courses.map(c => `<div class="card">${head('cap', c.name, c.desc, 2)}${row('XP', '+' + c.xp)}<div class="actions">${G.courses.includes(c.id) ? btn('study', icon('check') + 'Concluído', c.id, '', true) : buyBtn('study', c.id, 'Matricular', c.cost)}</div></div>`).join('') + '</div>';
+        + DATA.courses.map(c => `<div class="card">${head('cap', c.name, c.desc, 2)}${row('XP', '+' + c.xp)}<div class="actions">${G.courses.includes(c.id) ? btn('study', icon('check') + 'Concluído', c.id, '', true) : c.requires && !G.courses.includes(c.requires) ? btn('study', icon('lock') + 'Requer ' + DATA.courses.find(x => x.id === c.requires).name, c.id, '', true) : buyBtn('study', c.id, 'Matricular', c.cost)}</div></div>`).join('') + '</div>';
     },
 
     mine() {
@@ -118,23 +119,52 @@
     shop() {
       return note('Cada negócio gera dinheiro a cada dia.') + '<div class="grid">' + DATA.businesses.map((t, i) => {
         const n = E.unitsOf(t.id), price = E.businessPrice(t.id), base = t.cost / t.payback;
-        return `<div class="card" data-tour="biz-${t.id}">${head(t.icon, t.name, n ? `Você tem ${n} unidade(s)` : 'Ainda não possui', i % 4)}${row('Lucro inicial sem equipe', short(base / 0.43 * 0.2) + '/dia')}${row('Com 2 funcionários medianos', '≈\u00a0' + short(base) + '/dia')}<div class="actions">${n >= DATA.maxUnits ? btn('buyBusiness', 'Limite atingido', t.id, '', true) : buyBtn('buyBusiness', t.id, n ? 'Abrir filial' : 'Comprar', price)}</div></div>`;
+        const lock = E.businessLock(t.id);
+        const needs = t.advanced ? `<div class="sub">Avançada: ${t.courses.map(c => DATA.courses.find(x => x.id === c).name).join(' e ')}; ${DATA.businesses.find(x => x.id === t.after[0]).name} nível ${t.after[1]}; ${t.managers} gerente(s). Sem gerente próprio rende 15% menos.</div>` : '';
+        return `<div class="card ${lock ? 'locked' : ''}" data-tour="biz-${t.id}">${head(t.icon, t.name, n ? `Você tem ${n} unidade(s)` : 'Ainda não possui', i % 4)}${row('Lucro inicial sem equipe', short(base / 0.43 * 0.2) + '/dia')}${row('Com 2 funcionários medianos', '≈\u00a0' + short(base) + '/dia')}${needs}<div class="actions">${lock ? btn('buyBusiness', icon('lock') + lock, t.id, '', true) : n >= DATA.maxUnits ? btn('buyBusiness', 'Limite atingido', t.id, '', true) : buyBtn('buyBusiness', t.id, n ? 'Abrir filial' : 'Comprar', price)}</div></div>`;
       }).join('') + '</div>';
     },
 
     staff() {
-      const intro = note('Habilidade e moral definem a produtividade. Demissão custa 10 diárias; admissão, 3.');
+      const intro = note('Habilidade, moral, áreas e personalidade definem a produtividade. Demissão custa 10 diárias; admissão, 3.');
       if (!G.businesses.length) return intro + empty('Compre uma empresa para poder contratar.');
       const b = G.businesses.find(x => x.id === ui.hireFor) || G.businesses[0];
       ui.hireFor = b.id;
+      const type = DATA.businesses.find(x => x.id === b.type);
       const role = id => DATA.roles.find(r => r.id === id);
+      const trait = id => DATA.traits.find(x => x.id === id);
+      const attrName = id => DATA.attrs.find(a => a.id === id).name;
+      const pips = n => `<span class="pips" role="img" aria-label="${n} de 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
+      const attrs = p => `<div class="attrs">${DATA.attrs.map(a => `<div class="${a.id === type.focus ? 'focus' : ''}"><span>${a.name}</span>${pips(p.attrs[a.id])}</div>`).join('')}</div>`;
+      const manager = b.staff.find(s => s.post === 'gerente');
       const options = G.businesses.map(x => `<option value="${x.id}"${x.id === b.id ? ' selected' : ''}>${esc(x.name)} (${x.staff.length}/${E.slots(x)})</option>`).join('');
-      const team = b.staff.map(s => `<div class="card">${head(avatar(s.name), esc(s.name), role(s.role).name, 2)}${row('Habilidade', stars(s.skill))}${row('Moral', Math.round(s.morale) + '%')}${bar(s.morale)}${row('Salário/dia', short(s.wage))}<div class="actions">${s.skill < 5 ? buyBtn('train', b.id + ',' + s.id, 'Treinar', E.trainCost(s)) : ''}${btn('raise', 'Aumento 10%', b.id + ',' + s.id, 'blue', s.morale >= 99.5)}${btn('fire', 'Demitir · ' + short(s.wage * 10), b.id + ',' + s.id, 'danger', G.money < s.wage * 10)}</div></div>`).join('');
-      const pool = E.candidates(b.id).map(c => `<div class="card">${head(avatar(c.name), esc(c.name), role(c.role).name + ': ' + role(c.role).desc)}${row('Habilidade', stars(c.skill))}${row('Salário/dia', short(c.wage))}<div class="actions">${btn('hire', b.staff.length >= E.slots(b) ? 'Sem vagas' : 'Contratar · ' + short(E.hireFee(c)), b.id + ',' + c.id, 'primary', b.staff.length >= E.slots(b) || G.money < E.hireFee(c))}</div></div>`).join('');
+      const career = s => {
+        const key = b.id + ',' + s.id, next = DATA.grades[s.grade + 1], lock = E.promotionLock(s), post = DATA.posts.find(p => p.id === s.post);
+        return `<div class="career">`
+          + `<h4>Promoção</h4>` + (next ? bar((s.xp / next.days) * 100, 'gold') + `<div class="sub">${Math.floor(s.xp)} de ${next.days} dias para ${next.name}. Salário +12%.</div>` : '<div class="sub">Nível máximo de carreira.</div>')
+          + (next ? `<div class="actions">${btn('promote', lock || 'Promover a ' + next.name, key, 'primary', !!lock)}</div>` : '')
+          + `<h4>Cargo especial</h4>` + (post
+            ? `<div class="sub">${post.name}: ${post.desc}.</div><div class="actions">${btn('demote', 'Deixar o cargo', key, 'danger')}</div>`
+            : DATA.posts.map(p => { const why = E.postLock(b, s, p.id); return `<div class="option"><div><b>${p.name}</b><div class="sub">${p.desc}. Salário +${Math.round((p.raise - 1) * 100)}%.</div></div>${btn('appoint', why || 'Nomear', key + ',' + p.id, 'blue', !!why)}</div>`; }).join(''))
+          + `<h4>Treinamentos</h4><div class="sub">Cada ponto rende mais; o salário sobe 5%.</div><div class="trainings">`
+          + DATA.attrs.map(a => btn('coach', s.attrs[a.id] >= 5 ? `${a.name}<small>máximo</small>` : `${a.name} ${s.attrs[a.id]}→${s.attrs[a.id] + 1}<small>${short(E.coachCost(b, s, a.id))}</small>`, key + ',' + a.id, 'buy', s.attrs[a.id] >= 5 || G.money < E.coachCost(b, s, a.id))).join('')
+          + '</div></div>';
+      };
+      const team = b.staff.map(s => {
+        const key = b.id + ',' + s.id, open = ui.openStaff === s.id, post = DATA.posts.find(p => p.id === s.post);
+        return `<div class="card person">${head(avatar(s.name), esc(s.name), `${role(s.role).name} · ${DATA.grades[s.grade].name}`, 2)}`
+          + `<div class="tags">${post ? `<span class="tag boss">${post.name}</span>` : ''}<span class="tag">${trait(s.trait).name}</span></div><div class="sub">${trait(s.trait).desc}.</div>`
+          + row('Habilidade', stars(s.skill)) + attrs(s) + row('Moral', Math.round(s.morale) + '%') + bar(s.morale) + row('Salário/dia', short(s.wage))
+          + `<div class="actions">${s.skill < 5 ? buyBtn('train', key, 'Treinar', E.trainCost(s, b)) : ''}${btn('raise', 'Aumento 10%', key, 'blue', s.morale >= 99.5)}${btn('fire', 'Demitir · ' + short(s.wage * 10), key, 'danger', G.money < s.wage * 10)}</div>`
+          + `<div class="actions">${btn('career', icon('star') + (open ? 'Fechar carreira' : 'Carreira e treinos'), s.id)}</div>${open ? career(s) : ''}</div>`;
+      }).join('');
+      const pool = E.candidates(b.id).map(c => `<div class="card">${head(avatar(c.name), esc(c.name), role(c.role).name + ': ' + role(c.role).desc)}<div class="tags"><span class="tag">${trait(c.trait).name}</span></div><div class="sub">${trait(c.trait).desc}.</div>${row('Habilidade', stars(c.skill))}${row('Destaque', Object.keys(c.attrs).filter(k => c.attrs[k]).map(k => attrName(k) + ' ' + c.attrs[k]).join(', ') || 'nenhum')}${row('Salário/dia', short(c.wage))}<div class="actions">${btn('hire', b.staff.length >= E.slots(b) ? 'Sem vagas' : 'Contratar · ' + short(E.hireFee(c)), b.id + ',' + c.id, 'primary', b.staff.length >= E.slots(b) || G.money < E.hireFee(c))}</div></div>`).join('');
       const total = G.businesses.reduce((n, x) => n + x.staff.length, 0);
       const wages = G.businesses.reduce((n, x) => n + x.staff.reduce((t, s) => t + s.wage, 0), 0);
       return intro + `<div class="kpis">${kpi('people', 'Funcionários', total)}${kpi('receipt', 'Folha diária', short(wages), wages ? 'red' : '')}</div>`
         + section('store', 'Empresa') + `<select data-change="hireFor" aria-label="Empresa">${options}</select>`
+        + note(`Área que mais pesa aqui: <b>${attrName(type.focus)}</b>.`)
+        + (manager ? `<div class="card gold">${head(avatar(manager.name), 'Gerência: ' + esc(manager.name), b.auto ? 'Contrata quando há vaga e resolve as decisões desta empresa' : 'Gestão automática desligada', 3)}<div class="actions">${btn('setAuto', b.auto ? 'Desligar gestão automática' : 'Ligar gestão automática', b.id, b.auto ? '' : 'primary')}</div></div>` : '')
         + section('people', `Equipe (${b.staff.length}/${E.slots(b)})`) + (team ? `<div class="grid">${team}</div>` : empty('Ninguém contratado nesta empresa.'))
         + section('flyer', 'Candidatos') + `<div class="grid">${pool}</div><div class="actions">${btn('refreshCandidates', 'Anunciar nova vaga', b.id, 'blue')}</div>`;
     },
@@ -242,7 +272,8 @@
         ['home', 'Início', 'Meta, resumo diário, gráfico, composição do patrimônio e últimas movimentações. A dica do topo leva direto ao próximo passo.'],
         ['briefcase', 'Trabalho', 'Trabalhar paga na hora e gasta energia (volta 14 por dia). Turnos trazem XP e promoções. Matricular em cursos libera empregos melhores.'],
         ['store', 'Negócios', 'Comprar abre empresas e filiais. Melhorar aumenta a receita e as vagas. Vender desliga a equipe com rescisão.'],
-        ['people', 'Equipe', 'Contratar, Treinar (habilidade), Aumento 10% (moral), Demitir e Anunciar nova vaga.'],
+        ['people', 'Equipe', 'Contratar, Treinar, Aumento e Demitir. Em Carreira e treinos: áreas, promoções e cargos. Um gerente nomeado pode contratar e decidir sozinho.'],
+        ['warn', 'Mercado e decisões', 'Em Negócios, Mercado: cada situação mostra custos e riscos antes da escolha. Há 15 dias para responder. Concorrentes pedem campanha, preço ou aquisição.'],
         ['house', 'Imóveis e veículos', 'Imóveis pagam aluguel e podem ser reformados até 3 vezes. Carros liberam o emprego de motorista e dão bônus às empresas.'],
         ['chart', 'Investimentos', 'Digite um valor e toque em Aplicar, ou use Aplicar 25% do saldo. Resgatar devolve metade ou tudo. Ações e fundos podem cair.'],
         ['chest', 'Banco', 'Depositar, Sacar, Depositar tudo e Sacar tudo movem a poupança. O extrato filtra entradas e saídas; receitas e custos diários somam uma linha por mês.'],
@@ -253,6 +284,55 @@
         + `<div class="actions">${btn('tour', 'Ver o tutorial', '', 'primary')}</div><div class="gap"></div><div class="grid">`
         + topics.map(([ic, name, text], i) => `<div class="card">${head(ic, name, '', i % 4)}<p class="sub">${text}</p></div>`).join('') + '</div>';
     }
+  };
+
+  /* ---------- Mercado: decisões, concorrentes e preços ---------- */
+  const percent = m => `${m > 1 ? '+' : ''}${Math.round((m - 1) * 100)}%`;
+  const effectText = ([label, mult, days]) => (DATA.effects[label].on === 'cost' ? 'custos ' : 'receita ') + percent(mult) + ' por ' + days + ' dias';
+  /* O texto de cada opção sai dos mesmos números que o motor aplica */
+  function consequences(p, o) {
+    const cost = E.costOf(p, o), seen = E.preview(p, o), list = [];
+    if (cost) list.push(`<b class="red">Custa ${short(cost)}</b>`);
+    if (o.now) list.push(`<b class="green">Recebe ${short(o.now * p.scale)} agora</b>`);
+    seen.effects.forEach(e => list.push(effectText(e)));
+    if (seen.later) {
+      const { days, chance, win, lose } = seen.later;
+      const result = v => (v > 0 ? 'recebe ' + short(v) : v < 0 ? 'paga ' + short(-v) : 'nada acontece');
+      list.push(`em ${days} dias: ` + (chance ? `${Math.round(chance * 100)}% ${result(win)}; ${Math.round((1 - chance) * 100)}% ${result(lose)}` : result(lose)));
+    }
+    if (o.morale) list.push(`moral da equipe vai a ${o.morale}%`);
+    if (o.rival) list.push('concorrente perde força');
+    if (o.price) list.push('preço baixo nas empresas deste tipo (receita -7%)');
+    if (o.vacant) list.push(`imóvel vago por ${o.vacant} dias`);
+    return list.join(' · ') || 'Sem custo e sem efeito';
+  }
+  function decisionCard(p) {
+    const s = DATA.situations[p.key], b = G.businesses.find(x => x.id === p.biz);
+    const prop = s.scope === 'property' && G.properties.find(x => x.id === p.ref);
+    const rival = s.scope === 'rival' && G.rivals.find(x => x.id === p.ref);
+    const where = rival ? DATA.rivalNames[rival.name] : b ? esc(b.name) : prop ? DATA.properties.find(t => t.id === prop.type).name : s.scope === 'money' ? 'Oportunidade' : 'Todas as empresas';
+    const left = Math.max(0, p.day + 15 - G.day);
+    return `<div class="card decision">${head(s.scope === 'money' ? 'moneybag' : s.scope === 'rival' ? 'store' : 'warn', s.title, where, s.scope === 'money' ? 1 : 3)}<p>${s.text}</p>${s.scope !== 'money' && s.scope !== 'property' && s.options.some(o => E.preview(p, o).protected) ? '<div class="sub green">Gerente: prejuízos pela metade (já calculado abaixo).</div>' : ''}<div class="sub">Responda em ${left} dia(s), ou vale a opção marcada como padrão.</div>`
+      + s.options.map(o => `<div class="choice"><div class="sub">${consequences(p, o)}</div>${btn('choose', o.label + (o.def ? ' (padrão)' : ''), p.id + ',' + o.id, E.costOf(p, o) ? 'buy' : 'blue', G.money < E.costOf(p, o))}</div>`).join('') + '</div>';
+  }
+  views.market = () => {
+    const decisions = G.pending.map(decisionCard).join('');
+    const waiting = G.later.map(x => row(DATA.situations[x.key].title, `em ${x.day - G.day} dia(s)`)).join('');
+    const rivals = G.rivals.map(r => {
+      const type = DATA.businesses.find(t => t.id === r.type);
+      const mine = G.businesses.filter(b => b.type === r.type);
+      const lost = mine.reduce((t, b) => t + E.report(b).lost, 0) / Math.max(1, mine.length);
+      return `<div class="card">${head(type.icon, DATA.rivalNames[r.name], `${type.name} · ${r.units} unidade(s)`, 2)}${row('Força', Math.round(r.power * 100) + '%')}${bar((r.power / 0.3) * 100, 'red')}${row('Suas vendas perdem', `<span class="red">${Math.round(lost * 100)}%</span>`)}`
+        + `<div class="actions">${btn('campaign', r.cool > G.day ? `Campanha em ${r.cool - G.day} dias` : 'Campanha · ' + short(E.campaignCost(r)), r.id, 'buy', r.cool > G.day || G.money < E.campaignCost(r))}${btn('buyRival', 'Adquirir · ' + short(E.buyoutCost(r)), r.id, 'blue', G.money < E.buyoutCost(r))}</div></div>`;
+    }).join('');
+    const prices = G.businesses.map((b, i) => {
+      const r = E.report(b);
+      return `<div class="card">${head(DATA.businesses.find(t => t.id === b.type).icon, esc(b.name), DATA.prices.find(x => x.id === b.price).name, i % 4)}${row('Receita/dia', `<span class="green">${short(r.revenue)}</span>`)}${r.lost ? row('Concorrência', `<span class="red">-${Math.round(r.lost * 100)}%</span>`) : ''}<div class="prices">${DATA.prices.map(x => btn('setPrice', x.name.replace('Preço ', ''), b.id + ',' + x.id, b.price === x.id ? 'buy' : '')).join('')}</div></div>`;
+    }).join('');
+    return section('bulb', `Decisões pendentes (${G.pending.length})`) + (decisions ? `<div class="grid">${decisions}</div>` : empty('Nenhuma decisão no momento. Elas aparecem com o passar dos dias.'))
+      + (waiting ? section('calendar', 'Aguardando resultado') + `<div class="card">${waiting}</div>` : '')
+      + section('store', 'Concorrentes') + (rivals ? `<div class="grid">${rivals}</div>` : empty('Nenhum concorrente disputando seus clientes.'))
+      + section('cash', 'Estratégia de preços') + note(DATA.prices.map(x => `<b>${x.name}:</b> ${x.desc}.`).join('<br>')) + (prices ? `<div class="grid">${prices}</div>` : empty('Abra uma empresa para escolher preços.'));
   };
 
   /* ---------- As cinco áreas ---------- */
@@ -269,7 +349,7 @@
         + `<div class="card" data-tour="career">${row(`${icon('star')} Nível profissional ${lv}`, `${G.xp - base} / ${next - base} XP`)}${bar(((G.xp - base) / (next - base)) * 100, 'gold')}${row(`${icon('bolt')} Energia`, Math.round(G.energy) + ' / 100')}${bar(G.energy)}<div class="sub">+14 por dia${G.speed ? '' : ' · o tempo está pausado'}</div></div><div class="gap"></div>`
         + segments('work', [['jobs', 'Empregos'], ['career', 'Evolução e cursos']]) + views[ui.work]();
     },
-    business: () => hero('business', 'Negócios') + segments('business', [['mine', 'Empresas'], ['staff', 'Equipe'], ['shop', 'Comprar']]) + views[ui.business](),
+    business: () => hero('business', 'Negócios') + segments('business', [['mine', 'Empresas'], ['staff', 'Equipe'], ['shop', 'Comprar'], ['market', 'Mercado' + (G.pending.length ? ` <i class="badge">${G.pending.length}</i>` : '')]]) + views[ui.business](),
     wealth: () => hero('wealth', 'Patrimônio') + segments('wealth', [['property', 'Imóveis'], ['vehicle', 'Veículos'], ['invest', 'Investir'], ['bank', 'Banco']]) + views[ui.wealth](),
     more() {
       if (ui.more === 'hub') return hero('more', 'Mais') + `<div class="menu-tiles">${EXTRAS.map(([id, ic, name, sub]) => `<button type="button" class="tile" data-act="sub" data-args="more,${id}">${icon(ic)}<b>${name}</b><small>${sub}</small></button>`).join('')}</div>`;
@@ -309,7 +389,7 @@
     setHTML($('#hud'), pill('coin', 'Saldo', tiny(G.money), G.money < 0 ? 'red' : 'green') + pill('moneybag', 'Patrimônio', tiny(E.netWorth()), 'goldtext') + pill('stack', 'Lucro/dia', tiny(f.profit), color(f.profit)));
     setHTML($('#date'), `${icon('calendar')}<span>${dateText(G.day)}<i> · </i><b>dia ${G.day + 1}</b></span>`);
     document.querySelectorAll('[data-speed]').forEach(b => b.classList.toggle('active', +b.dataset.speed === G.speed));
-    setHTML($('#tabs'), TABS.map(([id, ic, name]) => `<button type="button" data-view="${id}" class="${id === view ? 'active' : ''}"${id === view ? ' aria-current="page"' : ''}>${icon(ic)}<span>${name}</span></button>`).join(''));
+    setHTML($('#tabs'), TABS.map(([id, ic, name]) => `<button type="button" data-view="${id}" class="${id === view ? 'active' : ''}"${id === view ? ' aria-current="page"' : ''}>${icon(ic)}<span>${name}</span>${id === 'business' && G.pending.length ? `<i class="badge">${G.pending.length}</i>` : ''}</button>`).join(''));
     /* tela nova entra animada; a mesma tela é apenas atualizada */
     const key = view + '/' + (ui[view] || '');
     const box = $('#view');
@@ -319,7 +399,7 @@
     } else setHTML(box.firstElementChild, areas[view]());
   }
 
-  const PARTS = { home: [], work: ['jobs', 'career'], business: ['mine', 'staff', 'shop'], wealth: ['property', 'vehicle', 'invest', 'bank'], more: ['hub', 'loans', 'awards', 'stats', 'settings', 'help'] };
+  const PARTS = { home: [], work: ['jobs', 'career'], business: ['mine', 'staff', 'shop', 'market'], wealth: ['property', 'vehicle', 'invest', 'bank'], more: ['hub', 'loans', 'awards', 'stats', 'settings', 'help'] };
   function go(area, part) {
     if (!Object.prototype.hasOwnProperty.call(PARTS, area) || (part && !PARTS[area].includes(part))) return;
     view = area;
@@ -419,6 +499,16 @@
     train: (b, s) => E.train(+b, +s),
     raise: (b, s) => E.raise(+b, +s),
     refreshCandidates: b => E.refreshCandidates(+b),
+    career: s => { ui.openStaff = ui.openStaff === +s ? 0 : +s; },
+    coach: (b, s, a) => E.coach(+b, +s, a),
+    promote: (b, s) => E.promote(+b, +s),
+    appoint: (b, s, p) => E.appoint(+b, +s, p),
+    demote: (b, s) => confirmBox('Retirar o cargo? A moral vai cair.', 'Retirar', () => finish(E.demote(+b, +s))),
+    setAuto: b => E.setAuto(+b),
+    choose: (id, option) => E.choose(+id, option),
+    campaign: id => E.campaign(+id),
+    buyRival: id => confirmBox('Comprar e fechar este concorrente?', 'Adquirir', () => finish(E.buyRival(+id))),
+    setPrice: (b, p) => E.setPrice(+b, p),
     buyProperty: id => E.buyProperty(id),
     reformProperty: id => E.reformProperty(+id),
     sellProperty: id => confirmBox('Vender este imóvel?', 'Vender', () => finish(E.sellProperty(+id))),

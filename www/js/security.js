@@ -80,6 +80,8 @@ const Security = (() => {
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const ids = catalog => catalog.map(x => x.id);
 
+  const opt = (v, fallback, check) => (v === undefined ? fallback : check(v));
+
   /* Monta um estado novo só com campos conhecidos. Qualquer valor impossível rejeita o arquivo. */
   function build(s) {
     object(s, 'raiz');
@@ -98,6 +100,11 @@ const Security = (() => {
       shifts[k] = int(s.shifts[k], 0, 1e9, 'turnos');
     });
 
+    const attrsOf = (a, f) => {
+      const out = {};
+      DATA.attrs.forEach(x => { out[x.id] = a === undefined ? 0 : int(object(a, f)[x.id], 0, 5, f); });
+      return out;
+    };
     const person = (p, f) => {
       object(p, f);
       const name = text(p.name, 40, f);
@@ -105,10 +112,20 @@ const Security = (() => {
       need(DATA.firstNames.includes(first) && DATA.lastNames.includes(rest.join(' ')), f + ' nome');
       return {
         id: newId(p.id, f), name, role: oneOf(p.role, ids(DATA.roles), f), skill: int(p.skill, 1, 5, f),
-        morale: num(p.morale, 0, 100, f), wage: num(p.wage, 0.5, MAX, f)
+        morale: num(p.morale, 0, 100, f), wage: num(p.wage, 0.5, MAX, f),
+        /* campos da 2.4: ausentes em salvamentos antigos, recebem um padrão fixo */
+        trait: p.trait === undefined ? DATA.traits[p.id % DATA.traits.length].id : oneOf(p.trait, ids(DATA.traits), f),
+        attrs: attrsOf(p.attrs, f), xp: opt(p.xp, 0, v => num(v, 0, 1e9, f)),
+        grade: opt(p.grade, 0, v => int(v, 0, DATA.grades.length - 1, f)),
+        post: opt(p.post, '', v => oneOf(v, ['', ...ids(DATA.posts)], f))
       };
     };
 
+    const onePerPost = staff => {
+      const posts = staff.map(p => p.post).filter(Boolean);
+      need(new Set(posts).size === posts.length, 'cargo repetido');
+      return staff;
+    };
     const units = {};
     const businesses = list(s.businesses, DATA.businesses.length * DATA.maxUnits, 'empresas').map(b => {
       object(b, 'empresa');
@@ -122,7 +139,9 @@ const Security = (() => {
       for (let l = 1; l < level; l++) upgrades += Math.round(t.cost * 0.45 * Math.pow(1.45, l - 1));
       return {
         id: newId(b.id, 'empresa'), type: t.id, name, level,
-        staff: list(b.staff, 2 + Math.floor((level - 1) / 2), 'equipe').map(p => person(p, 'funcionário')),
+        staff: onePerPost(list(b.staff, 2 + Math.floor((level - 1) / 2), 'equipe').map(p => person(p, 'funcionário'))),
+        auto: opt(b.auto, false, v => oneOf(v, [true, false], 'gestão')),
+        price: opt(b.price, 'normal', v => oneOf(v, ids(DATA.prices), 'preço')),
         invested: num(b.invested, t.cost + upgrades - 2, Math.round(t.cost * Math.pow(1.18, DATA.maxUnits - 1)) + upgrades + 2, 'valor investido')
       };
     });
@@ -177,12 +196,31 @@ const Security = (() => {
       candidates[k] = list(s.candidates[k], 3, 'candidatos').map(p => person(p, 'candidato'));
     });
 
-    const EVENTS = { 'Viralizou': [1.5], 'Economia aquecida': [1.2], 'Crise econômica': [0.82, 0.91] };
     const events = list(s.events, 200, 'eventos').map(e => {
       object(e, 'evento');
-      const label = oneOf(e.label, Object.keys(EVENTS), 'evento');
-      return { target: e.target === null ? null : int(e.target, 1, nextId - 1, 'alvo'), mult: (need(EVENTS[label].some(m => Math.abs(m - e.mult) < 1e-9), 'multiplicador'), e.mult), days: int(e.days, 1, 20, 'duração'), label };
+      const label = oneOf(e.label, Object.keys(DATA.effects), 'evento');
+      /* vale o multiplicador do catálogo ou o mesmo reduzido à metade por um gerente */
+      need(DATA.effects[label].mults.some(m => Math.abs(m - e.mult) < 1e-9 || Math.abs(1 - (1 - m) / 2 - e.mult) < 1e-9), 'multiplicador');
+      return { target: e.target === null ? null : int(e.target, 1, nextId - 1, 'alvo'), mult: e.mult, days: int(e.days, 1, 30, 'duração'), label };
     });
+
+    const keys = Object.keys(DATA.situations);
+    const ref = (v, f) => int(v, 0, nextId - 1, f);
+    const pending = opt(s.pending, [], v => list(v, 3, 'decisões').map(p => ({
+      id: newId(object(p, 'decisão').id, 'decisão'), key: oneOf(p.key, keys, 'decisão'), day: int(p.day, 0, day, 'data'),
+      biz: ref(p.biz, 'decisão'), ref: ref(p.ref, 'decisão'), scale: num(p.scale, 0, MAX, 'valor')
+    })));
+    const later = opt(s.later, [], v => list(v, 40, 'consequências').map(p => {
+      const key = oneOf(object(p, 'consequência').key, keys, 'consequência');
+      const option = oneOf(p.option, DATA.situations[key].options.filter(o => o.later).map(o => o.id), 'consequência');
+      return { day: int(p.day, day + 1, day + 60, 'prazo'), key, option, biz: ref(p.biz, 'consequência'), scale: num(p.scale, 0, MAX, 'valor'), roll: num(p.roll, 0, 1, 'sorte'), shield: oneOf(p.shield, [0.5, 1], 'proteção') };
+    }));
+    const rivals = opt(s.rivals, [], v => list(v, 3, 'concorrentes').map(r => ({
+      id: newId(object(r, 'concorrente').id, 'concorrente'), type: find(DATA.businesses, r.type, 'concorrente').id,
+      name: int(r.name, 0, DATA.rivalNames.length - 1, 'concorrente'), power: num(r.power, 0, 0.3, 'força'),
+      units: int(r.units, 1, 3, 'unidades'), day: int(r.day, 0, day, 'data'), cool: int(r.cool, 0, day + 30, 'prazo')
+    })));
+    const recent = opt(s.recent, [], v => list(v, 6, 'recentes').map(k => oneOf(k, keys, 'recentes')));
 
     const amounts = (o, f) => ({ income: num(object(o, f).income, -0.01, MAX, f), expense: num(o.expense, -0.01, MAX, f) });
     const log = list(s.log, 250, 'extrato').map(l => ({
@@ -197,6 +235,8 @@ const Security = (() => {
     const stats = {};
     ['shifts', 'hired', 'fired', 'events'].forEach(k => { stats[k] = int(st[k], 0, 1e9, k); });
     ['earned', 'spent', 'peak'].forEach(k => { stats[k] = num(st[k], -0.01, MAX, k); });
+    stats.promoted = opt(st.promoted, 0, v => int(v, 0, 1e9, 'promoções'));
+    stats.decisions = opt(st.decisions, 0, v => int(v, 0, 1e9, 'decisões'));
     need(stats.shifts === Object.values(shifts).reduce((a, b) => a + b, 0), 'total de turnos');
     need(stats.hired >= stats.fired + businesses.reduce((n, b) => n + b.staff.length, 0), 'total de contratações');
 
@@ -205,7 +245,7 @@ const Security = (() => {
       money: num(s.money, -MAX, MAX, 'saldo'), savings: num(s.savings, 0, MAX, 'poupança'), day,
       speed: oneOf(s.speed, [0, 1, 2, 5], 'velocidade'), nextId,
       xp: int(s.xp, 0, 1e12, 'experiência'), energy: num(s.energy, 0, 100, 'energia'), courses, shifts,
-      businesses, properties, vehicles, loans, holdings, market, achievements, log, history,
+      businesses, properties, vehicles, loans, holdings, market, achievements, log, history, pending, later, rivals, recent,
       today: amounts(s.today, 'dia atual'), candidates, events, negativeDays: int(s.negativeDays, 0, MAX_DAY, 'dias negativos'), stats
     };
   }
@@ -240,16 +280,23 @@ const Security = (() => {
 
   /* ---------- Armazenamento: principal, reserva e quarentena ---------- */
   const LEGACY = 'meuPrimeiroMilhao.save';
-  const KEY = LEGACY + '.v2', BACKUP = LEGACY + '.reserva', REJECTED = LEGACY + '.rejeitado';
+  const KEY = LEGACY + '.v2', BACKUP = LEGACY + '.reserva', REJECTED = LEGACY + '.rejeitado', ORIGINAL = LEGACY + '.v23';
   let lastWritten = null;
 
   const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+
+  /* Antes da primeira gravação da 2.4, guarda uma cópia intacta do salvamento da versão anterior. */
+  function keepOriginal(raw) {
+    try {
+      if (get(ORIGINAL) === null && JSON.parse(JSON.parse(raw).data).pending === undefined) localStorage.setItem(ORIGINAL, raw);
+    } catch (e) { /* sem espaço: a migração segue sem a cópia */ }
+  }
 
   function load() {
     const main = get(KEY), backup = get(BACKUP);
     if (main !== null) {
       const r = open(main);
-      if (r.ok && !r.legacy) { lastWritten = main; return { state: r.state }; }
+      if (r.ok && !r.legacy) { keepOriginal(main); lastWritten = main; return { state: r.state }; }
       try { localStorage.setItem(REJECTED, main); } catch (e) { /* sem espaço: segue sem a cópia */ }
     }
     if (backup !== null) {

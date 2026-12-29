@@ -256,3 +256,31 @@ body.touring #toasts { bottom: auto; top: calc(8px + var(--top)); }
 .kpi strong { white-space: nowrap; font-size: 14.5px; }
 @media (max-width: 380px) { .kpi { gap: 6px; padding: 9px 8px; } .kpi .ic { width: 30px; height: 30px; } .kpi strong { font-size: 13.5px; } }
 @media (max-width: 345px) { .kpi { flex-direction: column; align-items: flex-start; gap: 2px; } }
+
+/* ---------- Equipe (2.4) ---------- */
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.tag.boss { background: #ffe58c; border-color: var(--ink); }
+.attrs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; margin: 6px 0; font-size: 12px; font-weight: 700; }
+.attrs > div { display: flex; flex-direction: column; gap: 2px; padding: 3px 7px; border-radius: 10px; background: var(--card2); }
+.attrs > div.focus { background: #ffeeb0; box-shadow: inset 0 0 0 2px #e89a12; }
+.pips { display: flex; gap: 3px; }
+.pips i { width: 100%; max-width: 16px; height: 7px; border-radius: 4px; background: #c9c0e0; }
+.pips i.on { background: #6b3fd4; }
+.career { margin-top: 10px; border-top: 2px dashed var(--line); padding-top: 4px; }
+.career h4 { font-size: 13.5px; font-weight: 800; margin: 10px 0 4px; }
+.option { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.option > div { flex: 1; min-width: 0; }
+.option > .btn { flex: 0 1 46%; min-width: 0; font-size: 12.5px; }
+.trainings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.trainings .btn { flex-direction: column; gap: 0; font-size: 12.5px; min-width: 0; }
+.trainings small { font-size: 11px; font-weight: 700; }
+
+/* ---------- Mercado (2.4) ---------- */
+.badge { display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: #d63a55; color: #fff; border: 2px solid #fff; font-style: normal; font-size: 11px; font-weight: 800; line-height: 1; }
+#tabs .badge { position: absolute; top: 2px; right: 8px; }
+.decision p { font-size: 14px; }
+.choice { margin-top: 10px; border-top: 2px dashed var(--line); padding-top: 7px; }
+.choice > .btn { width: 100%; margin-top: 5px; }
+.bar.red rect { fill: #e2546c; }
+.prices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.prices .btn { min-width: 0; padding: 5px 3px; font-size: 12.5px; }

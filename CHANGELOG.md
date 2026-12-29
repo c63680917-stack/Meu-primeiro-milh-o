@@ -1,5 +1,28 @@
 # Mudanças
 
+## 2.4 — equipe, decisões e longo prazo
+### Funcionários
+- Sete personalidades e quatro áreas (Vendas, Atendimento, Técnica, Gestão); cada tipo de empresa valoriza uma.
+- Quatro treinos por área, além do treinamento que já existia.
+- Carreira: Júnior, Pleno, Sênior e Especialista, por dias de experiência, habilidade e moral.
+- Cargos especiais: Gerente, Chefe de vendas, Chefe técnico e Coordenador de equipe.
+- Gerente nomeado pode contratar e resolver decisões sozinho (opcional, por empresa).
+
+### Decisões, concorrência e preços
+- Os antigos eventos automáticos viraram 14 situações com escolha, com prazo de 15 dias e consequências
+  imediatas ou agendadas. As oscilações da bolsa continuam como notícia.
+- Concorrentes abrem negócios, crescem e desistem; campanha, aquisição, melhorias e preços reagem a eles.
+- Três estratégias de preço por empresa.
+
+### Longo prazo
+- Profissões: Recepcionista, Desenvolvedor, Engenheiro, Gestor de investimentos, Presidente de grupo, Conselheiro.
+- Cursos: Tecnologia, Engenharia, Finanças, Logística, Governança, cada um com vantagem própria.
+- Empresas avançadas: Centro logístico, Empresa de tecnologia, Companhia aérea, Usina de energia.
+- 12 conquistas novas (24 no total).
+
+### Compatibilidade
+- Salvamentos e códigos exportados da 2.3 continuam válidos; uma cópia intacta é guardada antes da migração.
+
 ## 2.3 — tutorial interativo e extrato
 ### Novo
 - Tutorial de primeiro acesso com o guia Léo: 16 etapas sobre os elementos reais, com Avançar, Voltar, Pular

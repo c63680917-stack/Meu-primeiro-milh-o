@@ -1,4 +1,9 @@
-# Relatório de segurança — Meu Primeiro Milhão 2.3
+# Relatório de segurança — Meu Primeiro Milhão 2.4
+
+Na 2.4, todos os dados novos (personalidade, habilidades, cargos, decisões, consequências agendadas e
+concorrentes) passam pela mesma validação rigorosa e pelo mesmo selo. Antes da primeira gravação, o
+salvamento 2.3 é copiado intacto para a chave `meuPrimeiroMilhao.save.v23`. O sorteio de cada consequência
+fica no salvamento, então recarregar o jogo não muda o resultado.
 
 Nenhum software é 100% seguro. Este jogo roda inteiro no aparelho do jogador e **não tem servidor**:
 as proteções barram ataques por conteúdo malicioso, detectam corrupção e edição casual e dificultam
