@@ -1,0 +1,27 @@
+{
+  "name": "meu-primeiro-milhao",
+  "version": "2.3.0",
+  "private": true,
+  "description": "Simulador de empreendedorismo em HTML, CSS e JavaScript, empacotado com Capacitor",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node tools/build.js",
+    "test": "node tests/seguranca.test.js",
+    "test:navegador": "npm run build && python3 tests/navegador.py && python3 tests/revisao.py && python3 tests/tutorial.py && python3 tests/partida_real.py",
+    "android:add": "npm run build && cap add android",
+    "android:sync": "npm run build && cap sync android",
+    "android:open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/app": "^9.0.0",
+    "@capacitor/core": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0",
+    "acorn": "^8.0.0",
+    "esbuild": "^0.28.0"
+  }
+}
