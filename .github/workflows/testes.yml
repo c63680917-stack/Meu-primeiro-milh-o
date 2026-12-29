@@ -1,0 +1,55 @@
+name: Testes do Meu Primeiro Milhão
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências do projeto
+        run: npm install
+
+      - name: Compilar o jogo
+        run: npm run build
+
+      - name: Testes de segurança
+        run: npm test
+
+      - name: Instalar Playwright
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install playwright
+
+      - name: Instalar Chromium
+        run: python -m playwright install --with-deps chromium
+
+      - name: Testar navegador
+        run: python tests/navegador.py
+
+      - name: Testar revisão
+        run: python tests/revisao.py
+
+      - name: Testar tutorial
+        run: python tests/tutorial.py
+
+      - name: Testar partida completa
+        run: python tests/partida_real.py
