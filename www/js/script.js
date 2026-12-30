@@ -62,6 +62,24 @@
   const logList = items => (items.length ? `<ul class="list">${items.map(l => `<li>${icon(l.kind === 'gain' ? 'cash' : l.kind === 'loss' ? 'receipt' : l.kind === 'gold' ? 'trophy' : 'calendar')}<div>${esc(clean(l.text))}<div class="sub">${dateText(l.day)}</div></div><span>${l.value ? signed(l.value) : ''}</span></li>`).join('')}</ul>` : '<p class="sub">Nada por aqui ainda.</p>');
   const chartColors = { worth: '#e89a12', income: '#1c9c55', expense: '#d63a55', profit: '#2470d8' };
 
+  /* Saldo no início + entradas - saídas = saldo no fim, mês a mês */
+  function monthSummary() {
+    const card = (m, current) => {
+      const total = side => Object.values(side).reduce((a, b) => a + b, 0);
+      const lines = (side, sign) => Object.keys(DATA.ledger).filter(k => side[k]).map(k => row(DATA.ledger[k], signed(sign * side[k]))).join('');
+      const start = (m.n - 1) * 30 + 1, result = m.opIn - m.opOut;
+      return `<div class="card month"><h3>Mês ${m.n} · dias ${start} a ${m.n * 30}</h3>`
+        + (m.from > start ? `<div class="sub">Registrado a partir do dia ${m.from}.</div>` : '')
+        + row('Saldo no início', short(m.open)) + lines(m.in, 1) + lines(m.out, -1)
+        + row(current ? '<b>Saldo agora</b>' : '<b>Saldo no fim</b>', short(m.open + total(m.in) - total(m.out)))
+        + row('Resultado do mês (receitas - despesas)', signed(result))
+        + (m.interest ? row('Juros que entraram na poupança', signed(m.interest)) : '') + '</div>';
+    };
+    const last = G.months.slice(-2).reverse();
+    return last.length ? last.map((m, i) => card(m, !i)).join('') + note('O resultado usa os mesmos números das Estatísticas: compras, vendas, depósitos e empréstimos não contam como receita ou despesa.')
+      : empty('O resumo aparece na primeira movimentação.');
+  }
+
   /* ---------- Seções reaproveitadas pelas cinco áreas ---------- */
   const views = {
     home() {
@@ -146,7 +164,7 @@
           + `<h4>Cargo especial</h4>` + (post
             ? `<div class="sub">${post.name}: ${post.desc}.</div><div class="actions">${btn('demote', 'Deixar o cargo', key, 'danger')}</div>`
             : DATA.posts.map(p => { const why = E.postLock(b, s, p.id); return `<div class="option"><div><b>${p.name}</b><div class="sub">${p.desc}. Salário +${Math.round((p.raise - 1) * 100)}%.</div></div>${btn('appoint', why || 'Nomear', key + ',' + p.id, 'blue', !!why)}</div>`; }).join(''))
-          + `<h4>Treinamentos</h4><div class="sub">Cada ponto rende mais; o salário sobe 5%.</div><div class="trainings">`
+          + `<h4>Treinamentos</h4><div class="sub">O salário sobe 5% por treino. Só <b>${attrName(type.focus)}</b> aumenta a produção nesta empresa; as outras áreas servem para os cargos especiais.</div><div class="trainings">`
           + DATA.attrs.map(a => btn('coach', s.attrs[a.id] >= 5 ? `${a.name}<small>máximo</small>` : `${a.name} ${s.attrs[a.id]}→${s.attrs[a.id] + 1}<small>${short(E.coachCost(b, s, a.id))}</small>`, key + ',' + a.id, 'buy', s.attrs[a.id] >= 5 || G.money < E.coachCost(b, s, a.id))).join('')
           + '</div></div>';
       };
@@ -213,6 +231,7 @@
       return `<div class="kpis">${kpi('cash', 'Conta corrente', short(G.money), color(G.money))}${kpi('chest', 'Poupança', short(G.savings), 'green')}${kpi('card', 'Dívidas', short(E.debt()), E.debt() ? 'red' : '')}${kpi('bank', 'Crédito disponível', short(E.creditLimit()))}</div>`
         + section('chest', 'Poupança') + `<div class="card" data-tour="savings"><div class="sub">Rende 0,025% ao dia, sem risco.</div><div class="actions"><input type="text" inputmode="decimal" maxlength="24" autocomplete="off" id="sav" placeholder="Valor em R$" aria-label="Valor da poupança"></div><div class="actions">${btn('deposit', 'Depositar', '', 'primary', G.money <= 0)}${btn('withdraw', 'Sacar', '', 'blue', G.savings <= 0)}</div><div class="actions">${btn('depositAll', 'Depositar tudo', '', '', G.money <= 0)}${btn('withdrawAll', 'Sacar tudo', '', '', G.savings <= 0)}</div></div>`
         + `<div class="actions" data-tour="loans-link">${btn('go', icon('card') + 'Empréstimos e dívidas', 'more,loans', 'blue')}</div>`
+        + section('calendar', 'Resumo do mês') + monthSummary()
         + section('receipt', 'Extrato') + `<div class="card"><div class="actions ranges">${filters.map(f => btn('filter', f[1], f[0], ui.filter === f[0] ? 'buy' : '')).join('')}</div>${logList(items)}</div>`;
     },
 
@@ -254,7 +273,7 @@
         + chart([{ name: 'Patrimônio', key: 'worth', color: chartColors.worth, values: h.map(x => x.worth) }], 'Patrimônio')
         + chart([{ name: 'Receitas', key: 'income', color: chartColors.income, values: groups.map(x => x.income) }, { name: 'Despesas', key: 'expense', color: chartColors.expense, values: groups.map(x => x.expense) }], 'Receitas e despesas por dia')
         + chart([{ name: 'Lucro', key: 'profit', color: chartColors.profit, values: groups.map(x => x.income - x.expense) }], 'Lucro líquido por dia')
-        + '</div>' + section('star', 'Sua trajetória') + `<div class="card">${row('Dias jogados', Number(G.day))}${row('Turnos trabalhados', s.shifts)}${row('Total ganho', short(s.earned))}${row('Total gasto em despesas', short(s.spent))}${row('Contratações / demissões', s.hired + ' / ' + s.fired)}${row('Eventos vividos', s.events)}${row('Integridade do progresso', G.integrity === 'ok' ? '<span class="green">Verificado</span>' : '<span class="goldtext">Importado sem selo</span>')}</div>`;
+        + '</div>' + section('star', 'Sua trajetória') + `<div class="card">${row('Dia atual', Number(G.day) + 1)}${row('Turnos trabalhados', s.shifts)}${row('Total ganho', short(s.earned))}${row('Total gasto em despesas', short(s.spent))}${row('Contratações / demissões', s.hired + ' / ' + s.fired)}${row('Eventos vividos', s.events)}${row('Integridade do progresso', G.integrity === 'ok' ? '<span class="green">Verificado</span>' : '<span class="goldtext">Importado sem selo</span>')}</div>`;
     },
 
     settings() {

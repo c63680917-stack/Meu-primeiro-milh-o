@@ -1,6 +1,6 @@
 {
   "name": "meu-primeiro-milhao",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "private": true,
   "description": "Simulador de empreendedorismo em HTML, CSS e JavaScript, empacotado com Capacitor",
   "engines": {

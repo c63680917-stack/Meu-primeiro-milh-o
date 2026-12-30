@@ -1,4 +1,4 @@
-# Meu Primeiro Milhão — versão 2.4
+# Meu Primeiro Milhão — versão 2.4.1
 
 Jogo em HTML, CSS e JavaScript, sem bibliotecas nem imagens externas. Funciona sem internet.
 

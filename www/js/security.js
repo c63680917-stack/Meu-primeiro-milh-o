@@ -220,6 +220,16 @@ const Security = (() => {
       name: int(r.name, 0, DATA.rivalNames.length - 1, 'concorrente'), power: num(r.power, 0, 0.3, 'força'),
       units: int(r.units, 1, 3, 'unidades'), day: int(r.day, 0, day, 'data'), cool: int(r.cool, 0, day + 30, 'prazo')
     })));
+    const totals = (o, f) => {
+      const out = {};
+      Object.keys(object(o, f)).forEach(k => { need(has(DATA.ledger, k), f); out[k] = num(o[k], 0, MAX, f); });
+      return out;
+    };
+    const months = opt(s.months, [], v => list(v, 24, 'resumo').map(m => ({
+      n: int(object(m, 'resumo').n, 1, MAX_DAY, 'mês'), from: int(m.from, 1, day + 1, 'mês'), open: num(m.open, -MAX, MAX, 'saldo inicial'),
+      in: totals(m.in, 'entradas'), out: totals(m.out, 'saídas'),
+      opIn: num(m.opIn, -0.01, MAX, 'receita'), opOut: num(m.opOut, -0.01, MAX, 'despesa'), interest: num(m.interest, 0, MAX, 'juros')
+    })));
     const recent = opt(s.recent, [], v => list(v, 6, 'recentes').map(k => oneOf(k, keys, 'recentes')));
 
     const amounts = (o, f) => ({ income: num(object(o, f).income, -0.01, MAX, f), expense: num(o.expense, -0.01, MAX, f) });
@@ -245,7 +255,7 @@ const Security = (() => {
       money: num(s.money, -MAX, MAX, 'saldo'), savings: num(s.savings, 0, MAX, 'poupança'), day,
       speed: oneOf(s.speed, [0, 1, 2, 5], 'velocidade'), nextId,
       xp: int(s.xp, 0, 1e12, 'experiência'), energy: num(s.energy, 0, 100, 'energia'), courses, shifts,
-      businesses, properties, vehicles, loans, holdings, market, achievements, log, history, pending, later, rivals, recent,
+      businesses, properties, vehicles, loans, holdings, market, achievements, log, history, pending, later, rivals, recent, months,
       today: amounts(s.today, 'dia atual'), candidates, events, negativeDays: int(s.negativeDays, 0, MAX_DAY, 'dias negativos'), stats
     };
   }

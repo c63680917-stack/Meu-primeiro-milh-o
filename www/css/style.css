@@ -250,7 +250,7 @@ body.touring #toasts { bottom: auto; top: calc(8px + var(--top)); }
   #tabs .ic { width: 32px; height: 32px; }
   .hero { max-width: 320px; margin-left: auto; margin-right: auto; }
 }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .fly { display: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .fly { display: none; } }
 .actions.ranges { flex-wrap: nowrap; margin: 0 0 14px; }
 .actions.ranges > .btn { flex: 1 1 0; min-width: 0; }
 .kpi strong { white-space: nowrap; font-size: 14.5px; }
@@ -284,3 +284,4 @@ body.touring #toasts { bottom: auto; top: calc(8px + var(--top)); }
 .bar.red rect { fill: #e2546c; }
 .prices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
 .prices .btn { min-width: 0; padding: 5px 3px; font-size: 12.5px; }
+.month .row > span:last-child { white-space: nowrap; }

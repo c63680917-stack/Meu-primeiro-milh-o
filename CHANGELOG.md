@@ -1,5 +1,18 @@
 # Mudanças
 
+## 2.4.1 — revisão da 2.4
+- Estatísticas mostram o mesmo dia do topo ("Dia atual"). O salvamento continua guardando os dias completados.
+- Banco ganhou o "Resumo do mês": saldo no início, entradas e saídas por categoria e saldo final, com os juros
+  da poupança à parte. Vale a partir desta versão.
+- Economia: escolhas ruins mais baratas; concorrentes mais raros, mais fracos e por menos tempo; campanha e
+  aquisição mais baratas. O evento "Sua empresa viralizou" não foi alterado.
+- Corrigido: trocar de cargo restaurava a moral e contava como promoção.
+- Corrigido: demitir o gerente deixava a gestão automática ligada.
+- O gerente passa a contratar o candidato mais habilidoso.
+- A conquista "30 contratações" virou "30 pessoas na equipe" (antes dava para contratar e demitir em série).
+- Cada treino informa que só a área da empresa aumenta a produção.
+- "Reduzir movimento" agora também para as animações decorativas.
+
 ## 2.4 — equipe, decisões e longo prazo
 ### Funcionários
 - Sete personalidades e quatro áreas (Vendas, Atendimento, Técnica, Gestão); cada tipo de empresa valoriza uma.

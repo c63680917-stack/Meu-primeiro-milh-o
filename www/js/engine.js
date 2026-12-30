@@ -21,7 +21,7 @@ const Engine = (() => {
       achievements: {}, log: [], history: [], today: emptyDay(), candidates: {}, events: [],
       negativeDays: 0,
       stats: { shifts: 0, hired: 0, fired: 0, earned: 0, spent: 0, peak: DATA.startMoney, events: 0, promoted: 0, decisions: 0 },
-      pending: [], later: [], rivals: [], recent: []
+      pending: [], later: [], rivals: [], recent: [], months: []
     };
     DATA.assets.forEach(a => { G.market[a.id] = { price: a.price, hist: [a.price] }; });
     G.history.push(snapshot());
@@ -51,15 +51,38 @@ const Engine = (() => {
     else note(text, value > 0 ? 'gain' : 'loss', value);
   }
 
+  /* Resumo mensal: toda entrada e saída da conta passa por aqui, por isso ele sempre fecha com o saldo. */
+  const CATEGORIES = [
+    [/^Turno/, 'trabalho'], [/^Receitas/, 'receitas'], [/^Prêmio/, 'premios'], [/^(Aplicação|Resgate|Dividendos)/, 'investimentos'],
+    [/poupança/, 'poupanca'], [/^(Empréstimo|Parcela|Pagamento antecipado)/, 'emprestimos'], [/^(Compra|Venda|Melhoria|Reforma|Aquisição)/, 'bens'],
+    [/^(Decisão|Campanha)/, 'decisoes'], [/^Salários/, 'salarios'], [/^Despesas/, 'custos'],
+    [/^(Contratação|Treinamento|Rescis|Anúncio)/, 'equipe'], [/^Matrícula/, 'cursos'], [/^Juros/, 'juros']
+  ];
+  let inTick = false;
+  function month() {
+    /* durante a virada o dia já avançou; fora dela o lançamento pertence ao dia mostrado no topo */
+    const day = Math.max(1, inTick ? G.day : G.day + 1), n = Math.ceil(day / 30);
+    let m = G.months[G.months.length - 1];
+    if (!m || m.n !== n) {
+      m = { n, from: day, open: G.money, in: {}, out: {}, opIn: 0, opOut: 0, interest: 0 };
+      G.months.push(m);
+      if (G.months.length > 24) G.months.shift();
+    }
+    return m;
+  }
+
   /* Movimentações. "operating" diferencia renda/despesa de compra/venda de patrimônio. */
   function money(value, text, operating, silent) {
     if (!Number.isFinite(value)) throw new Error('valor inválido');
     value = round(value);
     if (!value) return;
+    const m = month(), side = value > 0 ? m.in : m.out;
+    const category = (CATEGORIES.find(c => c[0].test(text)) || [0, 'outros'])[1];
+    side[category] = round((side[category] || 0) + Math.abs(value));
     G.money = round(G.money + value);
     if (operating) {
-      if (value > 0) { G.today.income += value; G.stats.earned += value; }
-      else { G.today.expense -= value; G.stats.spent -= value; }
+      if (value > 0) { G.today.income += value; G.stats.earned += value; m.opIn += value; }
+      else { G.today.expense -= value; G.stats.spent -= value; m.opOut -= value; }
     }
     if (!silent) note(text, value > 0 ? 'gain' : 'loss', value);
   }
@@ -284,6 +307,7 @@ const Engine = (() => {
   const fire = (bizId, staffId) => withStaff(bizId, staffId, (b, s) => {
     if (!spend(round(s.wage * 10), 'Rescisão: ' + s.name, true)) return fail('Dinheiro insuficiente para a rescisão.');
     b.staff.splice(b.staff.indexOf(s), 1);
+    if (s.post === 'gerente') b.auto = false;
     G.stats.fired++;
     return done(s.name + ' foi desligado(a).');
   });
@@ -348,8 +372,7 @@ const Engine = (() => {
     if (s.post) return fail('Retire o cargo atual antes.');
     s.post = id;
     s.wage = round(s.wage * p.raise);
-    s.morale = 100;
-    G.stats.promoted++;
+    s.morale = Math.min(100, s.morale + 10);
     note(s.name + ' assumiu o cargo de ' + p.name + ' em ' + b.name + '.', 'gold');
     return done(s.name + ' é ' + p.name + '!');
   });
@@ -379,7 +402,7 @@ const Engine = (() => {
       else s.morale = Math.max(50, s.morale - 0.05 * (t.decay === undefined ? 1 : t.decay));
     });
     if (b.auto && manager && G.day % 10 === 0 && b.staff.length < slots(b)) {
-      const best = [...candidates(b.id)].sort((x, y) => y.skill / y.wage - x.skill / x.wage || y.skill - x.skill)[0];
+      const best = [...candidates(b.id)].sort((x, y) => y.skill - x.skill || x.wage - y.wage)[0];
       if (best && G.money >= hireFee(best) * 5 && report(b).revenue * 0.05 * best.skill > best.wage) hire(b.id, best.id);
     }
   }
@@ -627,8 +650,8 @@ const Engine = (() => {
   }
 
   /* ---------- Concorrentes ---------- */
-  const campaignCost = r => Math.round(typeScale(r.type) * 4);
-  const buyoutCost = r => Math.round(typeScale(r.type) * (40 + 200 * r.power));
+  const campaignCost = r => Math.round(typeScale(r.type) * 2);
+  const buyoutCost = r => Math.round(typeScale(r.type) * (10 + 100 * r.power));
   function campaign(id) {
     const r = findRival(id);
     if (!r) return fail('Concorrente não encontrado.');
@@ -656,25 +679,26 @@ const Engine = (() => {
     G.rivals.forEach(r => {
       const mine = G.businesses.filter(b => b.type === r.type);
       const pressure = mine.length && mine.every(b => b.price === 'baixo' || b.level >= 6);
-      r.power = Math.max(0, Math.min(0.3, r.power + (pressure ? -0.001 : 0.0005)));
+      r.power = Math.max(0, Math.min(0.18, r.power + (pressure ? -0.001 : 0.0003)));
       if (r.units < 3 && (G.day - r.day) % 60 === 59 && Math.random() < 0.4) {
         r.units++;
-        r.power = Math.min(0.3, r.power + 0.03);
+        r.power = Math.min(0.18, r.power + 0.02);
         messages.push({ text: DATA.rivalNames[r.name] + ' abriu mais uma unidade.', kind: 'loss' });
       }
     });
-    G.rivals.filter(r => r.power < 0.03 || G.day - r.day > 240).forEach(r => {
-      const text = DATA.rivalNames[r.name] + ' desistiu e fechou as portas.';
+    G.rivals.filter(r => r.power < 0.03 || G.day - r.day > 150).forEach(r => {
+      const low = G.businesses.some(b => b.type === r.type && b.price === 'baixo');
+      const text = DATA.rivalNames[r.name] + ' desistiu e fechou as portas.' + (low ? ' Você ainda está com preço baixo.' : '');
       note(text, 'info');
       messages.push({ text, kind: 'gain' });
       G.pending = G.pending.filter(p => !(p.key === 'concorrente' && p.ref === r.id));
       G.rivals = G.rivals.filter(x => x !== r);
     });
-    if (G.day <= 40 || G.rivals.length >= 3 || Math.random() >= 0.012) return;
+    if (G.day <= 40 || G.rivals.length >= 3 || Math.random() >= 0.006) return;
     const open = G.businesses.filter(b => !rivalOf(b.type));
     if (!open.length) return;
     const b = pick(open);
-    const r = { id: G.nextId++, type: b.type, name: Math.floor(Math.random() * DATA.rivalNames.length), power: round(rnd(0.08, 0.16)), units: 1, day: G.day, cool: 0 };
+    const r = { id: G.nextId++, type: b.type, name: Math.floor(Math.random() * DATA.rivalNames.length), power: round(rnd(0.06, 0.12)), units: 1, day: G.day, cool: 0 };
     G.rivals.push(r);
     note(DATA.rivalNames[r.name] + ' abriu um negócio concorrente de ' + byId(DATA.businesses, r.type).name + '.', 'info');
     offer('concorrente', b.id, r.id, typeScale(r.type), messages);
@@ -727,14 +751,18 @@ const Engine = (() => {
 
   /* ---------- Passagem do tempo ---------- */
   function tick() {
+    inTick = true;
+    try { return passDay(); } finally { inTick = false; }
+  }
+  function passDay() {
     const messages = [];
     G.day++;
     G.energy = Math.min(100, G.energy + 14);
 
-    let revenue = 0, costs = 0;
+    let revenue = 0, costs = 0, wages = 0;
     G.businesses.forEach(b => {
       const r = report(b);
-      revenue += r.revenue; costs += r.fixed + r.wages;
+      revenue += r.revenue; costs += r.fixed; wages += r.wages;
       workday(b);
     });
     G.properties.forEach(p => {
@@ -745,20 +773,24 @@ const Engine = (() => {
     costs += sum(G.vehicles, v => vType(v).upkeep);
     money(revenue, 'Receitas do dia', true, true);
     money(-costs, 'Despesas do dia', true, true);
+    money(-wages, 'Salários do dia', true, true);
     monthly('Receitas e aluguéis', revenue);
-    monthly('Custos, salários e impostos', -costs);
+    monthly('Custos, salários e impostos', -(round(costs) + round(wages)));
 
     if (G.savings > 0) {
       const interest = G.savings * 0.00025;
+      const before = G.savings;
       G.savings = round(G.savings + interest);
-      G.today.income += interest; G.stats.earned += interest;
+      const gained = round(G.savings - before), m = month();
+      G.today.income += gained; G.stats.earned += gained;
+      m.opIn += gained; m.interest = round(m.interest + gained);
     }
     G.loans.forEach(l => {
       const interest = l.balance * l.rate;
       const paid = Math.min(l.payment, l.balance + interest);
       money(-paid, 'Parcela de empréstimo', false, true);
       monthly('Parcelas de empréstimos', -paid);
-      G.today.expense += interest; G.stats.spent += interest;
+      G.today.expense += interest; G.stats.spent += interest; month().opOut += interest;
       l.balance = round(l.balance + interest - paid);
     });
     G.loans = G.loans.filter(l => l.balance >= 0.01);

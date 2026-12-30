@@ -158,13 +158,13 @@ test('o que a tela promete é o que acontece, com gerente; vender o bem encerra 
   assert.ok(Engine.appoint(b.id, s.id, 'gerente').ok);
   const p = offer('fiscalizacao');
   const o = DATA.situations.fiscalizacao.options.find(x => x.id === 'recorrer');
-  assert.strictEqual(Engine.preview(p, o).later.lose, -1250);
+  assert.strictEqual(Engine.preview(p, o).later.lose, -1000);
   assert.ok(Engine.choose(p.id, 'recorrer').ok);
   G().later[0].roll = 0.99;
   const random = Math.random;
   Math.random = () => 0.999;
   try { for (let d = 0; d < 15; d++) Engine.tick(); } finally { Math.random = random; }
-  assert.ok(G().log.some(l => l.value === -1250));
+  assert.ok(G().log.some(l => l.value === -1000));
   Engine.buyProperty('casa');
   const home = G().properties[0];
   offer('inquilino', { ref: home.id });
@@ -226,6 +226,87 @@ test('partidas longas com decisões nunca são recusadas e não repetem situaç�
     valid();
   }
   assert.ok(keys.size >= 12, 'variedade: ' + keys.size);
+});
+
+/* ---------- Revisão: extrato, dias e cargos ---------- */
+const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+const near = (a, b, msg) => assert.ok(Math.abs(a - b) <= Math.max(0.05, Math.abs(b) * 1e-9), `${msg}: ${a} x ${b}`);
+
+test('o resumo mensal fecha com o saldo e com o histórico diário, com tudo ligado', () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    const random = Math.random;
+    let n = seed * 104729;
+    Math.random = () => (n = (n * 16807) % 2147483647) / 2147483647;
+    try {
+      Engine.newGame();
+      for (let d = 0; d < 400; d++) {
+        if (d === 3) { G().money = 3e5; G().months = []; ['barraca', 'barraca', 'loja', 'lanchonete'].forEach(x => Engine.buyBusiness(x)); Engine.buyProperty('casa'); Engine.buyVehicle('hatch'); }
+        const b = G().businesses[d % Math.max(1, G().businesses.length)];
+        Engine.work('panfleto');
+        if (b && d % 20 === 5) { Engine.hire(b.id, Engine.candidates(b.id)[0].id); if (b.staff[0]) Engine.coach(b.id, b.staff[0].id, 'vendas'); }
+        if (d % 50 === 10) { Engine.invest('TECH', 500); Engine.deposit(1000); Engine.borrow('micro', 300); }
+        if (d % 50 === 40) { Engine.redeem('TECH', 1); Engine.withdraw(500); if (G().loans[0]) Engine.repay(G().loans[0].id, 1); }
+        if (G().pending[0] && d % 3 === 0) { const p = G().pending[0]; Engine.choose(p.id, DATA.situations[p.key].options[0].id); }
+        Engine.tick();
+        const m = G().months[G().months.length - 1];
+        near(m.open + sum(m.in) - sum(m.out), G().money, `semente ${seed} dia ${d}`);
+      }
+      const months = G().months;
+      months.slice(1).forEach((m, i) => near(months[i].open + sum(months[i].in) - sum(months[i].out), m.open, 'mês ligado ao seguinte'));
+      months.filter(m => m.from === (m.n - 1) * 30 + 1 && m.n * 30 <= G().day).forEach(m => {
+        const days = G().history.filter(h => h.day >= m.from && h.day <= m.n * 30);
+        assert.strictEqual(days.length, 30);
+        assert.ok(Math.abs(days.reduce((t, h) => t + h.income, 0) - m.opIn) < 0.5, `receitas do mês ${m.n}`);
+        assert.ok(Math.abs(days.reduce((t, h) => t + h.expense, 0) - m.opOut) < 0.5, `despesas do mês ${m.n}`);
+      });
+      assert.ok(!months.some(m => m.in.outros || m.out.outros), 'movimentação sem categoria');
+      assert.ok(months.some(m => m.out.salarios) && months.some(m => m.interest) && months.some(m => m.in.premios));
+      valid();
+    } finally { Math.random = random; }
+  }
+});
+
+test('a contagem de dias é uma só: histórico, meses e prazos acompanham o jogo', () => {
+  Engine.newGame();
+  for (let d = 1; d <= 218; d++) {
+    Engine.tick();
+    assert.strictEqual(G().day, d, 'dias completados');
+    assert.strictEqual(G().history[G().history.length - 1].day, d);
+  }
+  Engine.work('panfleto');
+  const m = G().months[G().months.length - 1];
+  assert.strictEqual(m.n, Math.ceil((G().day + 1) / 30), 'o turno entra no mês do dia mostrado no topo (219)');
+  const r = Security.open(Security.seal(G()));
+  assert.strictEqual(r.state.day, 218);
+});
+
+test('trocar de cargo não recupera moral de graça nem conta como promoção', () => {
+  const { b, s } = company('loja', 1e7);
+  Object.assign(s, { grade: 2, morale: 60 });
+  s.attrs.gestao = 3;
+  for (let i = 0; i < 30; i++) { Engine.appoint(b.id, s.id, 'gerente'); Engine.demote(b.id, s.id); }
+  assert.ok(G().businesses[0].staff[0].morale <= 60);
+  assert.strictEqual(G().stats.promoted, 0);
+  Engine.appoint(b.id, s.id, 'gerente');
+  Engine.setAuto(b.id);
+  Engine.fire(b.id, s.id);
+  assert.strictEqual(G().businesses[0].auto, false);
+  valid();
+});
+
+test('o gerente contrata o candidato mais habilidoso', () => {
+  const { b, s } = company('loja', 1e8);
+  for (let i = 0; i < 5; i++) Engine.upgradeBusiness(b.id);
+  Object.assign(s, { grade: 2 });
+  s.attrs.gestao = 3;
+  Engine.appoint(b.id, s.id, 'gerente');
+  Engine.setAuto(b.id);
+  while (G().day % 10 !== 9) Engine.tick();
+  const pool = Engine.candidates(b.id), best = Math.max(...pool.map(c => c.skill));
+  Engine.tick();
+  const staff = G().businesses[0].staff;
+  assert.strictEqual(staff.length, 2);
+  assert.strictEqual(staff[1].skill, best);
 });
 
 console.log(`\n${total} testes passaram.`);
@@ -294,7 +375,7 @@ test('salvamento da 2.3 é carregado sem perder nada e ganha os campos novos', (
   company('loja', 1e6);
   Engine.tick();
   const old = clone(G());
-  delete old.pending; delete old.later; delete old.rivals; delete old.recent;
+  delete old.pending; delete old.later; delete old.rivals; delete old.recent; delete old.months;
   delete old.stats.promoted; delete old.stats.decisions;
   old.businesses.forEach(b => {
     delete b.auto; delete b.price;

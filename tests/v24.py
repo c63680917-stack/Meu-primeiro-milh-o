@@ -99,13 +99,36 @@ with sync_playwright() as p:
     anotar('Importar um código exportado na 2.3', s['money'] == antigo['money'] and s['day'] == antigo['day'])
     ctx.close()
 
+    # ---------- Salvamento da 2.4 anterior: mesma contagem de dias e resumo do banco ----------
+    anterior = (ROOT / 'tests/fixtures/salvamento-2.4.json').read_text()
+    velho = json.loads(json.loads(anterior)['data'])
+    ctx, pg = abrir(save=anterior)
+    topo = velho['day'] + 1
+    anotar('Salvamento da 2.4 anterior abre com o mesmo dia', f'Dia {topo}' in pg.inner_text('#modal'))
+    modal(pg, 'Continuar'); pg.click('[data-speed="0"]')
+    s = estado(pg)
+    anotar('Nada se perde nem se duplica', all(s[k] == velho[k] for k in ['money', 'savings', 'day', 'log', 'history', 'businesses', 'pending', 'rivals', 'stats']))
+    ir(pg, 'more', 'stats')
+    linha = pg.locator('.row', has_text='Dia atual').inner_text()
+    anotar('Topo e Estatísticas mostram o mesmo dia', f'dia {topo}' in pg.inner_text('#date') and linha.split()[-1] == str(topo), linha.replace('\n', ' '))
+    pg.click('[data-speed="1"]'); pg.clock.run_for(2500 * 40); pg.click('[data-speed="0"]')
+    d = int(pg.inner_text('#date').split('dia')[-1])
+    ir(pg, 'wealth', 'bank')
+    s = (pg.click('[data-speed="0"]'), ir(pg, 'more', 'settings'), pg.click('[data-act="save"]'), estado(pg))[-1]
+    m = s['months'][-1]
+    fecha = m['open'] + sum(m['in'].values()) - sum(m['out'].values())
+    anotar('Resumo do mês fecha com o saldo salvo', abs(fecha - s['money']) < 0.05 and s['day'] + 1 == d, f'{fecha:.2f} x {s["money"]:.2f}')
+    ir(pg, 'wealth', 'bank')
+    anotar('Banco mostra o resumo por mês', pg.locator('.card.month').count() >= 1 and 'Saldo agora' in pg.inner_text('.card.month >> nth=0'))
+    ctx.close()
+
     # ---------- Telas pequenas, com decisão, concorrente e carreira abertos ----------
     cheio = json.loads(codigo)
     for w, h in [(320, 568), (360, 640), (640, 360)]:
         ctx, pg = abrir(w, h, codigo)
         modal(pg, 'Continuar'); pg.click('[data-speed="0"]')
         ruins = []
-        for area, parte in [('business', 'mine'), ('business', 'staff'), ('business', 'shop'), ('business', 'market'), ('work', 'jobs'), ('work', 'career'), ('more', 'awards')]:
+        for area, parte in [('wealth', 'bank'), ('more', 'stats'), ('business', 'mine'), ('business', 'staff'), ('business', 'shop'), ('business', 'market'), ('work', 'jobs'), ('work', 'career'), ('more', 'awards')]:
             ir(pg, area, parte)
             if parte == 'staff' and pg.locator('[data-act="career"]').count():
                 pg.locator('[data-act="career"]').first.click()

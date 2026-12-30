@@ -115,30 +115,30 @@ const DATA = {
    */
   situations: {
     energia: { scope: 'global', title: 'Conta de energia disparou', text: 'A tarifa subiu e pesa em todas as empresas.', options: [
-      { id: 'painel', label: 'Instalar economizadores', cost: 3, effect: ['Alta de custos', 1.06, 30], adm: true },
+      { id: 'painel', label: 'Instalar economizadores', cost: 2.5, effect: ['Alta de custos', 1.06, 30], adm: true },
       { id: 'horario', label: 'Reduzir horário', effect: ['Vendas em queda', 0.93, 30] },
       { id: 'pagar', label: 'Pagar a conta mais cara', effect: ['Alta de custos', 1.25, 30], def: true }] },
     recessao: { scope: 'global', title: 'Recessão à vista', text: 'Os clientes estão cortando gastos.', options: [
-      { id: 'campanha', label: 'Campanha nacional', cost: 1.5, effect: ['Crise econômica', 0.92, 20], adm: true },
+      { id: 'campanha', label: 'Campanha nacional', cost: 1.2, effect: ['Crise econômica', 0.92, 20], adm: true },
       { id: 'enxugar', label: 'Cortar despesas', effect: ['Alta de custos', 0.9, 20], effect2: ['Crise econômica', 0.86, 20] },
       { id: 'esperar', label: 'Esperar passar', effect: ['Crise econômica', 0.82, 20], def: true }] },
     aquecida: { scope: 'global', title: 'Economia aquecida', text: 'O consumo está em alta.', options: [
       { id: 'expandir', label: 'Reforçar estoques', cost: 2, effect: ['Economia aquecida', 1.3, 20] },
       { id: 'aproveitar', label: 'Aproveitar como está', effect: ['Economia aquecida', 1.15, 20], def: true, adm: true }] },
     fornecedor: { scope: 'biz', title: 'Fornecedor reajustou', text: 'O principal fornecedor subiu os preços.', options: [
-      { id: 'contrato', label: 'Fechar contrato anual', cost: 1, adm: true },
-      { id: 'barato', label: 'Trocar por um mais barato', later: [8, 0.65, 1, -5] },
+      { id: 'contrato', label: 'Fechar contrato anual', cost: 0.8, adm: true },
+      { id: 'barato', label: 'Trocar por um mais barato', later: [8, 0.65, 1, -3] },
       { id: 'repassar', label: 'Repassar ao preço', effect: ['Vendas em queda', 0.9, 15], def: true }] },
     equipamento: { scope: 'biz', title: 'Máquina parada', text: 'Um equipamento essencial falhou.', options: [
-      { id: 'trocar', label: 'Comprar um novo', cost: 1.9, adm: true },
-      { id: 'consertar', label: 'Conserto rápido', cost: 1, later: [10, 0.6, 0, -2.5] },
+      { id: 'trocar', label: 'Comprar um novo', cost: 1.5, adm: true },
+      { id: 'consertar', label: 'Conserto rápido', cost: 0.8, later: [10, 0.6, 0, -2] },
       { id: 'sem', label: 'Trabalhar sem ele', effect: ['Vendas em queda', 0.8, 12], def: true }] },
     fiscalizacao: { scope: 'biz', title: 'Fiscalização', text: 'Os fiscais encontraram uma irregularidade.', options: [
-      { id: 'pagar', label: 'Pagar a multa', cost: 1.5, adm: true },
-      { id: 'recorrer', label: 'Recorrer', cost: 0.4, later: [15, 0.55, 0, -2.5] },
-      { id: 'adiar', label: 'Adiar o pagamento', later: [20, 0, 0, -2.5], def: true }] },
+      { id: 'pagar', label: 'Pagar a multa', cost: 1.1, adm: true },
+      { id: 'recorrer', label: 'Recorrer', cost: 0.3, later: [15, 0.55, 0, -2] },
+      { id: 'adiar', label: 'Adiar o pagamento', later: [20, 0, 0, -1.8], def: true }] },
     motivacao: { scope: 'biz', staff: true, title: 'Equipe desmotivada', text: 'O clima na equipe piorou.', options: [
-      { id: 'bonus', label: 'Pagar um bônus', cost: 1, morale: 100, adm: true },
+      { id: 'bonus', label: 'Pagar um bônus', cost: 0.5, morale: 100, adm: true },
       { id: 'conversa', label: 'Fazer uma reunião', morale: 80 },
       { id: 'ignorar', label: 'Deixar para lá', morale: 55, def: true }] },
     viral: { scope: 'biz', title: 'Sua empresa viralizou', text: 'Um vídeo trouxe uma multidão de curiosos.', options: [
@@ -164,9 +164,16 @@ const DATA = {
       { id: 'arrematar', label: 'Arrematar o lote', cost: 1, later: [12, 0.7, 1.3, 0.85] },
       { id: 'recusar', label: 'Não participar', def: true }] },
     concorrente: { scope: 'rival', title: 'Concorrente na área', text: 'Um concorrente abriu perto e disputa seus clientes.', options: [
-      { id: 'campanha', label: 'Lançar campanha', cost: 4, rival: -0.07, adm: true },
+      { id: 'campanha', label: 'Lançar campanha', cost: 2, rival: -0.07, adm: true },
       { id: 'preco', label: 'Baixar os preços', price: 'baixo' },
       { id: 'observar', label: 'Observar', def: true }] }
+  },
+  /* Categorias do resumo mensal do banco */
+  ledger: {
+    trabalho: 'Trabalho', receitas: 'Empresas e aluguéis', premios: 'Prêmios', investimentos: 'Investimentos',
+    poupanca: 'Poupança', emprestimos: 'Empréstimos', bens: 'Compra, venda e melhoria de bens', decisoes: 'Decisões e campanhas',
+    salarios: 'Salários', custos: 'Custos fixos, impostos e manutenção', equipe: 'Contratações, treinos e rescisões',
+    cursos: 'Cursos', juros: 'Juros do cheque especial', outros: 'Outros'
   },
   firstNames: ['Ana', 'Bruno', 'Carla', 'Diego', 'Elaine', 'Fábio', 'Gabriela', 'Heitor', 'Isabela', 'João', 'Karina', 'Lucas', 'Marina', 'Nicolas', 'Olívia', 'Paulo', 'Rafaela', 'Sérgio', 'Tainá', 'Vitor'],
   lastNames: ['Silva', 'Souza', 'Oliveira', 'Santos', 'Pereira', 'Lima', 'Costa', 'Almeida', 'Rocha', 'Ribeiro', 'Carvalho', 'Gomes'],
@@ -227,7 +234,7 @@ const DATA = {
     { id: 'b10', icon: 'crown', name: 'Dez bilhões', reward: 50000000, test: (g, w) => w >= 1e10 },
     { id: 'rede20', icon: 'network', name: 'Grupo com 20 empresas', reward: 10000, test: g => g.businesses.length >= 20 },
     { id: 'rede50', icon: 'network', name: 'Império com 50 empresas', reward: 200000, test: g => g.businesses.length >= 50 },
-    { id: 'contrata30', icon: 'people', name: '30 contratações', reward: 5000, test: g => g.stats.hired >= 30 },
+    { id: 'contrata30', icon: 'people', name: '30 pessoas na equipe', reward: 5000, test: g => g.businesses.reduce((n, b) => n + b.staff.length, 0) >= 30 },
     { id: 'promocao', icon: 'star', name: 'Primeira promoção da equipe', reward: 500, test: g => g.stats.promoted >= 1 },
     { id: 'promocao25', icon: 'star', name: '25 promoções na equipe', reward: 20000, test: g => g.stats.promoted >= 25 },
     { id: 'gerentes5', icon: 'tie', name: 'Cinco gerentes', reward: 30000, test: g => g.businesses.filter(b => b.staff.some(s => s.post === 'gerente')).length >= 5 },

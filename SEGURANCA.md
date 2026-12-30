@@ -1,4 +1,4 @@
-# Relatório de segurança — Meu Primeiro Milhão 2.4
+# Relatório de segurança — Meu Primeiro Milhão 2.4.1
 
 Na 2.4, todos os dados novos (personalidade, habilidades, cargos, decisões, consequências agendadas e
 concorrentes) passam pela mesma validação rigorosa e pelo mesmo selo. Antes da primeira gravação, o
